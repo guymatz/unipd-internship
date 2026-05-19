@@ -36,7 +36,7 @@ def _add_brs():
     Raises:
     """
 
-def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=None) -> list[dict[str, float]]:
+def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=None) -> list[dict[str], dict[str, float]]:
 
     """
     Finds peaks in logISI histogram
@@ -56,51 +56,81 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
 
     m: int = 0
     j: int = 0
-    peaks: list[float] = []
-    locs: list[float] = []
 
-    h_density: list[float] = histogram[0]
-    print(f"H_density: {h_density}")
-    l: int = len(h_density)
-    np: int = l if np is None else np
+    DENSITY: list[float] = histogram[0]
+    print(f"DENSITY: {DENSITY}")
+    LEN_DENSITY: int = len(DENSITY)
+    np: int = LEN_DENSITY if np is None else np
+
+    peaks: list[float] = [math.nan] * len(DENSITY)
+    locs: list[int] = [math.inf] * len(DENSITY)
 
     temp: list[int] = []
-    aa: list[int] = []
+    aa: int = math.nan
     # breakpoint()
-    while ((j < l) and (m < np)):
-        j += 1
-        endl = max(1, j-pd) - 1
-        print(f"locs[m] = {locs}")
-        if (m > 0 and j < min(locs[m]+pd, l-1)):
-            print("HERE")
-            j = min(locs[m]+pd, l-1)
+    while ((j < LEN_DENSITY-1) and (m < np)):
+        endl = max(0, j-pd)
+        # breakpoint()
+        # print(f"j: {j}, pd: {pd}, endl: {endl}, j-pd = {j-pd}")
+        # print(f"locs[m] = {locs}")
+        # print(f"J: {j} -> mpd: {locs[m]+pd}, l-1: {LEN_DENSITY-1}, m: {m}")
+        if (m > 0 and j < min(locs[m-1]+pd, LEN_DENSITY-1)):
+            j = min(locs[m-1]+pd, LEN_DENSITY-1)
             endl = j-pd
-        endr = min(l, j+pd) - 1
+        endr = min(LEN_DENSITY, j+pd+1)
         # initialize with zers
-        temp = [0] * (endr - endl + 1)
-        print(f"j: {j}, l: {l}, pd: {pd}, endl: {endl}, endr: {endr}, temp: {temp}")
-        aa = range(endl, endr).index(j) - 1
-        temp[aa]= -math.inf
-        if (pd>1):
-            idx1 = max(0, aa-2)
+        temp = DENSITY[endl:endr].copy()
+        print(f"{j+1}: {endl+1}, {endr}")
+        aa = range(endl, endr).index(j)
+        temp[aa] = -math.inf
+        # print(f"j: {j}, LEN_DENSITY: {LEN_DENSITY}, pd: {pd}, aa: {aa}, endl: {endl}, endr: {endr}, temp: {temp}")
+        if (pd > 1):
+            idx1 = max(0, aa-1)
             idx2 = min(aa+2, len(temp))
             # https://docs.python.org/3/library/operator.html#operator.itemgetter
-            range_1_2 = itemgetter(slice(0, idx1+1), slice(idx2-1, len(temp)))
-            range_1_2_list = [ x + threshold for x in sum(range_1_2(temp), []) ]
-            idx3 = max(0, aa-1)
-            idx4 = min(aa+1, len(temp))
-            range_3_4 = itemgetter(slice(idx3, idx4))
-            range_3_4_list = [ x + threshold for x in range_3_4(temp) ]
-            if (all( x > h_density[j] for x in range_1_2_list) and all( x > h_density[j] for x in range_1_2_list) and  j!=1  and  j!=L):
-                m = m+1
-                peaks[m] = h_density[j]
+            # range_1_2 = itemgetter(slice(0, idx1+1), slice(idx2, len(temp)))
+            # range_1_2_list = [x + threshold for x in sum(range_1_2(temp), [])]
+            range_1_2_list = [x + threshold for x in temp[0:idx1+1]]
+            range_1_2_list.extend([x + threshold for x in temp[idx2:len(temp)]])
+            idx3 = max(0, aa)
+            idx4 = min(aa+2, len(temp))
+            # print(f"aa: {aa} - IDX: {idx1} {idx2} {idx3} {idx4}")
+            # range_3_4 = itemgetter(slice(idx3, idx4))
+            # range_3_4_list = [x + threshold for x in range_3_4(temp)]
+            range_3_4_list = [x + threshold for x in temp[idx3:idx4]]
+            if (all(DENSITY[j] > x for x in range_1_2_list) and all(DENSITY[j] > x for x in range_3_4_list) and j > 0 and j < LEN_DENSITY):
+                print("HERE")
+                peaks[m] = DENSITY[j]
                 locs[m] = j
-            elif all( x > h_density[j] for x in range_1_2_list):
                 m = m+1
-                peaks[m] = h_density[j]
+            elif all(DENSITY[j] > (x + threshold) for x in temp):
+                print("here")
+                peaks[m] = DENSITY[j]
                 locs[m] = j
+                m = m+1
+        j += 1
 
-    return {"peaks": peaks, "locs": locs}
+    breakpoint()
+    assert len(peaks) == len(locs)
+    # The R implementation I am working with gives these results:
+    # pks locs
+    # 1 0.00002848937    2
+    # 2 0.00002942090    5
+    # 3 0.00002848937    8
+    # 4 0.00002806241   13
+    # 5 0.00002814004   16
+    #
+    # But When I json-encode the results from the implimentation I am working
+    # from I get the following:
+    # 
+    # toJSON(p)
+    # [{"pks":0,"locs":2},{"pks":0,"locs":5},{"pks":0,"locs":8},
+    # {"pks":0,"locs":13},{"pks":0,"locs":16}]
+    #
+    # So lets return the results in the JSON format
+    results: list[dict[str, int], dict[str, float]] = [{"pks": peaks[n], "locs": locs[n]} for n in range(m)]
+    return results
+
 
 #def _find_bursts(spike_times: list[float], min_ibi: int,
 #                 min_duration: int, min_spikes: int, isi_low: int) -> list[list[float]]:
