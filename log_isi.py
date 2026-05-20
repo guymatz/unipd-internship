@@ -9,8 +9,6 @@ Description: LogISI Burst Detection Algorithm?  This Python implementation
     The original may or may not be correct!
 """
 import math
-#import numpy as np
-from operator import itemgetter
 
 def logisi_pasq_method():
     pass
@@ -122,7 +120,7 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
     #
     # But When I json-encode the results from the implimentation I am working
     # from I get the following:
-    # 
+    #
     # toJSON(p)
     # [{"pks":0,"locs":2},{"pks":0,"locs":5},{"pks":0,"locs":8},
     # {"pks":0,"locs":13},{"pks":0,"locs":16}]
