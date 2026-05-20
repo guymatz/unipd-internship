@@ -108,7 +108,7 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
                 m = m+1
         j += 1
 
-    breakpoint()
+  #  breakpoint()
     assert len(peaks) == len(locs)
     # The R implementation I am working with gives these results:
     # pks locs
@@ -126,6 +126,8 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
     # {"pks":0,"locs":13},{"pks":0,"locs":16}]
     #
     # So lets return the results in the JSON format
+    # But first we convert numpy floats to regular floats
+    peaks = [float(p) for p in peaks]
     results: list[dict[str, int], dict[str, float]] = [{"pks": peaks[n], "locs": locs[n]} for n in range(m)]
     return results
 
