@@ -132,82 +132,99 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
     return results
 
 
-#def _find_bursts(spike_times: list[float], min_ibi: int,
-#                 min_duration: int, min_spikes: int, isi_low: int) -> list[list[float]]:
-#    nspikes: int = len(spike_times)
-#
-#    ## Create a temp array for the storage of the bursts.  Assume that
-#    ## it will not be longer than Nspikes/2 since we need at least two
-#    ## spikes to be in a burst.
-#
-#    max_bursts: int = math.floor(nspikes / 2)
-#    bursts: list[list[float]] = [None] * max_bursts  # type: ignore[list-item]
-#    burst_num: int = 0 #current burst number
-#
-#    ## Phase 1 -- burst detection. Each interspike interval of the data
-#    ## is compared with the threshold THRESHOLD. If the interval is greater
-#    ## than the threshold value, it can not be part of a burst; if the
-#    ## interval is smaller or equal to the threshold, the interval may be
-#    ## part of a burst.
-#
-#    ## last_end is the time of the last spike in the previous burst.
-#    ## This is used to calculate the IBI.
-#    ## For the first burst, this is no previous IBI
-#    last_end: float = None #for first burst, there is no IBI.
-#
-#    eps: float = 10**(-10)
-#    in_burst: bool = False
-#
-#    next_isi: float = 0.0
-#    end: float = 0.0
-#    end: float = 0.0
-#    res: list[float] = []
-#    ibi: float = 0
-#    for idx, spike in  enumerate(spikes_times[1:]):
-#        next_isi = spike_times[idx] - spike_times[idx - 1]
-#        if in_burst:
-#            if (next_isi - isi_low > eps):
-#                ## end of burst
-#                end = idx - 1
-#                in_burst = False
-#
-#                ibi = spike_times[beg] - last_end
-#                last_end = spike_times[end]
-#                res = [beg, end, ibi]
-#                burst = burst + 1
-#                if burst > max_bursts:
-#                    raise ValueError("too many bursts!!!")
-#                bursts.append(res)
-#        else:
-#            ## not yet in burst.
-#            if (next_isi - isi_low <= eps):
-#                ## Found the start of a new burst.
-#                beg = n - 1
-#                in_burst = TRUE
-#
-#    ## At the end of the burst, check if we were in a burst when the
-#    ## train finished.
-#    if in_burst:
-#        end = nspikes
-#        ibi = spike_times[beg] - last_end
-#        res = [beg, end, ibi]
-#        burst_num = burst_num + 1
-#        if (burst > max_bursts):
-#            raise ValueError("too many bursts!!!")
-#        bursts.append(res)
-#
-#    ## Check if any bursts were found.
-#    if burst_num > 0:
-#        ## truncate to right length, as bursts will typically be very long.
-#        bursts = bursts[0:burst_num]
-#    else:
-#        ## no bursts were found, so return an empty structure.
-#        return []
-#
+def _find_bursts(spike_times: list[float], min_ibi: int,
+                 min_duration: int, min_spikes: int, isi_low: int) -> list[list[float]]:
+    """
+    Find the bursts in a spike train using the log ISI method
+
+    Args:
+        spikes: list[float]
+        min_ibi: Minimum Inter-burst interval
+        min_duration: Minimum duratino for a burst
+        min_spikes: Minimum required spikes for a burst
+        isi_low: No idea
+
+    Returns:
+        bursts: list[list[float]] - matrix of bursts, mean_isi and SI
+
+    Raises:
+    """
+    nspikes: int = len(spike_times)
+
+    ## Create a temp array for the storage of the bursts.  Assume that
+    ## it will not be longer than Nspikes/2 since we need at least two
+    ## spikes to be in a burst.
+
+    max_bursts: int = math.floor(nspikes / 2)
+    columns: list[str] = ["beg", "end", "IBI" ]
+    bursts: list[list[int, int, float]] = []
+    burst_num: int = 0 #current burst number
+
+    ## Phase 1 -- burst detection. Each interspike interval of the data
+    ## is compared with the threshold THRESHOLD. If the interval is greater
+    ## than the threshold value, it can not be part of a burst; if the
+    ## interval is smaller or equal to the threshold, the interval may be
+    ## part of a burst.
+
+    ## last_end is the time of the last spike in the previous burst.
+    ## This is used to calculate the IBI.
+    ## For the first burst, this is no previous IBI
+    last_end: float = 0 #for first burst, there is no IBI.
+
+    eps: float = 10**(-10)
+    in_burst: bool = False
+
+    next_isi: float = 0.0
+    beg: int = 0
+    end: int = 0
+    res: list[int, int, float] = []
+    ibi: float = 0
+    for idx in range(1, len(spike_times)):
+        next_isi = spike_times[idx] - spike_times[idx - 1]
+        if in_burst:
+            if (next_isi - isi_low) > eps:
+                ## end of burst
+                end = idx - 1
+                in_burst = False
+
+                ibi = spike_times[beg] - last_end
+                last_end = spike_times[end]
+                res = [beg, end, ibi]
+                burst_num = burst_num + 1
+                if burst_num > max_bursts:
+                    raise ValueError("too many bursts!!!")
+                bursts.append(res)
+        else:
+            ## not yet in burst.
+            if (next_isi - isi_low) <= eps:
+                ## Found the start of a new burst.
+                beg = idx - 1
+                in_burst = True
+
+    ## At the end of the burst, check if we were in a burst when the
+    ## train finished.
+    if in_burst:
+        end = nspikes
+        ibi = spike_times[beg] - last_end
+        res = [beg, end, ibi]
+        burst_num = burst_num + 1
+        if (burst_num > max_bursts):
+            raise ValueError("too many bursts!!!")
+        bursts.append(res)
+
+    ## Check if any bursts were found.
+    if burst_num > 0:
+        ## truncate to right length, as bursts will typically be very long.
+        bursts = bursts[0:burst_num]
+    else:
+        ## no bursts were found, so return an empty structure.
+        return []
+
 #    if debug:
 #        print("End of phase1\n")
 #        print(bursts)
-#
+    return bursts
+
 #    ## Phase 2 -- merging of bursts.    Here we see if any pair of bursts
 #    ## have an IBI less than MIN.IBI; if so, we then merge the bursts.
 #    ## We specifically need to check when say three bursts are merged
@@ -217,15 +234,16 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
 #    ibis:list[float] = [ bursts ]
 #    merged_bursts:list[float] = [ ibi for ibi in ibis if ibi < min_ibi ]
 #
-#    if (any(merge.bursts)):
+#    if (merge_bursts):
 #        ## Merge bursts efficiently.    Work backwards through the list, and
 #        ## then delete the merged lines afterwards.    This works when we
 #        ## have say 3+ consecutive bursts that merge into one.
 #
-#        for (burst in rev(merge.bursts)):
+#        for burst in merge_bursts[::-1]:
+#
 #            bursts[burst - 1, "end"] = bursts[burst, "end"]
 #            bursts[burst, "end"] = NA #not needed, but helpful.
-#        bursts = bursts[-merge.bursts, , drop = FALSE] #delete the unwanted info.
+#        bursts = bursts[-merge.bursts, drop == False] #delete the unwanted info.
 #
 #    if (debug):
 #        print("End of phase 2\n")
@@ -244,7 +262,7 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
 #    rejects = which((durn < min.durn) | (len < min.spike_times))
 #
 #    if (any(rejects)):
-#        bursts = bursts[-rejects, , drop = FALSE]
+#        bursts = bursts[-rejects, , drop = False]
 #
 #    if (nrow(bursts) == 0):
 #        ## All the bursts were removed during phase 3.
