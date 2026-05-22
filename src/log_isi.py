@@ -223,65 +223,58 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
 #    if debug:
 #        print("End of phase1\n")
 #        print(bursts)
-    return bursts
 
-#    ## Phase 2 -- merging of bursts.    Here we see if any pair of bursts
-#    ## have an IBI less than MIN.IBI; if so, we then merge the bursts.
-#    ## We specifically need to check when say three bursts are merged
-#    ## into one.
-#
-#    #ibis = bursts[, "IBI"]
-#    ibis:list[float] = [ bursts ]
-#    merged_bursts:list[float] = [ ibi for ibi in ibis if ibi < min_ibi ]
-#
-#    if (merge_bursts):
-#        ## Merge bursts efficiently.    Work backwards through the list, and
-#        ## then delete the merged lines afterwards.    This works when we
-#        ## have say 3+ consecutive bursts that merge into one.
-#
-#        for burst in merge_bursts[::-1]:
-#
-#            bursts[burst - 1, "end"] = bursts[burst, "end"]
-#            bursts[burst, "end"] = NA #not needed, but helpful.
-#        bursts = bursts[-merge.bursts, drop == False] #delete the unwanted info.
-#
-#    if (debug):
-#        print("End of phase 2\n")
-#        print(bursts)
-#
-#    ## Phase 3 -- remove small bursts: less than min duration (MIN.DURN), or
-#    ## having too few spike_times (less than MIN.spike_times).
-#    ## In this phase we have the possibility of deleting all spike_times.
-#
-#    ## LEN = number of spike_times in a burst.
-#    ## DURN = duration of burst.
-#    len = bursts[, "end"] - bursts[, "beg"] + 1
-#    durn = spike_times[bursts[, "end"]] - spike_times[bursts[, "beg"]]
-#    bursts = cbind(bursts, len, durn)
-#
-#    rejects = which((durn < min.durn) | (len < min.spike_times))
-#
-#    if (any(rejects)):
-#        bursts = bursts[-rejects, , drop = False]
-#
-#    if (nrow(bursts) == 0):
-#        ## All the bursts were removed during phase 3.
-#        bursts = no.bursts
-#    else:
-#        ## Compute mean ISIS
-#        len = bursts[, "end"] - bursts[, "beg"] + 1
-#        durn = spike_times[bursts[, "end"]] - spike_times[bursts[, "beg"]]
-#        mean.isis = durn / (len - 1)
-#
-#        ## Recompute IBI (only needed if phase 3 deleted some cells).
-#        if (nrow(bursts) > 1):
-#            ibi2 = c(NA, calc.ibi(spike_times, bursts))
-#        else:
-#            ibi2 = NA
-#        bursts[, "IBI"] = ibi2
-#
-#        SI = rep(1, length(mean.isis))
-#        bursts = cbind(bursts, mean.isis, SI)
-#
-#    ## End -- return burst structure.
-#    bursts
+    ## Phase 2 -- merging of bursts.    Here we see if any pair of bursts
+    ## have an IBI less than MIN.IBI; if so, we then merge the bursts.
+    ## We specifically need to check when say three bursts are merged
+    ## into one.
+
+    ibis: list[float] = [b[2] for b in bursts]
+    merge_bursts: list[float] = [idx for idx, ibi in enumerate(ibis) if ibi < min_ibi]
+
+    ## Merge bursts efficiently.    Work backwards through the list, and
+    ## then delete the merged lines afterwards.    This works when we
+    ## have say 3+ consecutive bursts that merge into one.
+
+    # Burst: beg: 0, end: 1, IBI: 2
+    for b in merge_bursts[::-1]:
+        bursts[b- 1][1] = bursts[b][1]
+        bursts[b][1] = math.nan  # not needed, but helpful.
+    bursts = [ x for idx, x in enumerate(bursts) if (idx+1) not in merge_bursts ]
+
+    ## Phase 3 -- remove small bursts: less than min duration (MIN.DURN), or
+    ## having too few spike_times (less than MIN.spike_times).
+    ## In this phase we have the possibility of deleting all spike_times.
+
+    ## num_s_in_b = number of spike_times in a burst.
+    ## durartions = duration of burst.
+    num_s_in_b = [x[1] - x[0] + 1 for x in bursts]
+    durations = [ spike_train[x][1] - spike_train[x][0] for x in bursts]
+    bursts = cbind(bursts, num_s_in_b, durations)
+
+    rejects = which((durations < min.durations) | (num_s_in_b < min.spike_times))
+
+    if (any(rejects)):
+        bursts = bursts[-rejects, , drop = False]
+
+    if (nrow(bursts) == 0):
+        ## All the bursts were removed during phase 3.
+        bursts = no.bursts
+    else:
+        ## Compute mean ISIS
+        len = bursts[, "end"] - bursts[, "beg"] + 1
+        durations = spike_times[bursts[, "end"]] - spike_times[bursts[, "beg"]]
+        mean.isis = durations / (len - 1)
+
+        ## Recompute IBI (only needed if phase 3 deleted some cells).
+        if (nrow(bursts) > 1):
+            ibi2 = c(NA, calc.ibi(spike_times, bursts))
+        else:
+            ibi2 = NA
+        bursts[, "IBI"] = ibi2
+
+        SI = rep(1, length(mean.isis))
+        bursts = cbind(bursts, mean.isis, SI)
+
+    ## End -- return burst structure.
+    bursts
