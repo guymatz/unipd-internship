@@ -8,18 +8,57 @@ Description: LogISI Burst Detection Algorithm?  This Python implementation
     https://github.com/ellesec/burstanalysis/blob/master/Burst_detection_methods/logisi_pasq_method.R
     The original may or may not be correct!
 """
+
 import math
 
+
 def logisi_pasq_method():
-    pass
+    # pylint: disable=all
+    """
+    description
+
+    Args:
+        arg1
+
+    Returns:
+        return description
+
+    Raises:
+    """
+
 
 def _break_calc():
-    pass
+    # pylint: disable=all
+    """
+    description
+
+    Args:
+        arg1
+
+    Returns:
+        return description
+
+    Raises:
+    """
+
 
 def _find_thresh(histogram: list[float], isi_threshold=100):
-    pass
+    # pylint: disable=all
+    """
+    description
+
+    Args:
+        arg1
+
+    Returns:
+        return description
+
+    Raises:
+    """
+
 
 def _add_brs():
+    # pylint: disable=all
     """
     Add burst-related spike to edges of bursts
 
@@ -34,8 +73,10 @@ def _add_brs():
     Raises:
     """
 
-def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=None) -> list[dict[str], dict[str, float]]:
 
+def _get_peaks(
+    histogram: list[float], pd: int = 2, threshold: float = 0, np=None
+) -> list[dict[str, int], dict[str, float]]:
     """
     Finds peaks in logISI histogram
 
@@ -66,49 +107,54 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
     temp: list[int] = []
     aa: int = math.nan
     # breakpoint()
-    while ((j < LEN_DENSITY-1) and (m < np)):
-        endl = max(0, j-pd)
+    while (j < LEN_DENSITY - 1) and (m < np):
+        endl = max(0, j - pd)
         # breakpoint()
         # print(f"j: {j}, pd: {pd}, endl: {endl}, j-pd = {j-pd}")
         # print(f"locs[m] = {locs}")
         # print(f"J: {j} -> mpd: {locs[m]+pd}, l-1: {LEN_DENSITY-1}, m: {m}")
-        if (m > 0 and j < min(locs[m-1]+pd, LEN_DENSITY-1)):
-            j = min(locs[m-1]+pd, LEN_DENSITY-1)
-            endl = j-pd
-        endr = min(LEN_DENSITY, j+pd+1)
+        if m > 0 and j < min(locs[m - 1] + pd, LEN_DENSITY - 1):
+            j = min(locs[m - 1] + pd, LEN_DENSITY - 1)
+            endl = j - pd
+        endr = min(LEN_DENSITY, j + pd + 1)
         # initialize with zers
         temp = DENSITY[endl:endr].copy()
         print(f"{j+1}: {endl+1}, {endr}")
         aa = range(endl, endr).index(j)
         temp[aa] = -math.inf
-        # print(f"j: {j}, LEN_DENSITY: {LEN_DENSITY}, pd: {pd}, aa: {aa}, endl: {endl}, endr: {endr}, temp: {temp}")
-        if (pd > 1):
-            idx1 = max(0, aa-1)
-            idx2 = min(aa+2, len(temp))
+
+        if pd > 1:
+            idx1 = max(0, aa - 1)
+            idx2 = min(aa + 2, len(temp))
             # https://docs.python.org/3/library/operator.html#operator.itemgetter
             # range_1_2 = itemgetter(slice(0, idx1+1), slice(idx2, len(temp)))
             # range_1_2_list = [x + threshold for x in sum(range_1_2(temp), [])]
-            range_1_2_list = [x + threshold for x in temp[0:idx1+1]]
-            range_1_2_list.extend([x + threshold for x in temp[idx2:len(temp)]])
+            range_1_2_list = [x + threshold for x in temp[0 : idx1 + 1]]
+            range_1_2_list.extend([x + threshold for x in temp[idx2 : len(temp)]])
             idx3 = max(0, aa)
-            idx4 = min(aa+2, len(temp))
+            idx4 = min(aa + 2, len(temp))
             # print(f"aa: {aa} - IDX: {idx1} {idx2} {idx3} {idx4}")
             # range_3_4 = itemgetter(slice(idx3, idx4))
             # range_3_4_list = [x + threshold for x in range_3_4(temp)]
             range_3_4_list = [x + threshold for x in temp[idx3:idx4]]
-            if (all(DENSITY[j] > x for x in range_1_2_list) and all(DENSITY[j] > x for x in range_3_4_list) and j > 0 and j < LEN_DENSITY):
+            if (
+                all(DENSITY[j] > x for x in range_1_2_list)
+                and all(DENSITY[j] > x for x in range_3_4_list)
+                and j > 0
+                and j < LEN_DENSITY
+            ):
                 print("HERE")
                 peaks[m] = DENSITY[j]
                 locs[m] = j
-                m = m+1
+                m = m + 1
             elif all(DENSITY[j] > (x + threshold) for x in temp):
                 print("here")
                 peaks[m] = DENSITY[j]
                 locs[m] = j
-                m = m+1
+                m = m + 1
         j += 1
 
-  #  breakpoint()
+    #  breakpoint()
     assert len(peaks) == len(locs)
     # The R implementation I am working with gives these results:
     # pks locs
@@ -128,12 +174,15 @@ def _get_peaks(histogram: list[float], pd: int = 2, threshold: float = 0, np=Non
     # So lets return the results in the JSON format
     # But first we convert numpy floats to regular floats
     peaks = [float(p) for p in peaks]
-    results: list[dict[str, int], dict[str, float]] = [{"pks": peaks[n], "locs": locs[n]} for n in range(m)]
+    results: list[dict[str, int], dict[str, float]] = [
+        {"pks": peaks[n], "locs": locs[n]} for n in range(m)
+    ]
     return results
 
 
-def _find_bursts(spike_times: list[float], min_ibi: int,
-                 min_duration: int, min_spikes: int, isi_low: int) -> list[list[float]]:
+def _find_bursts(
+    spike_times: list[float], min_ibi: int, min_duration: int, min_spikes: int, isi_low: int
+) -> list[list[float]]:
     """
     Find the bursts in a spike train using the log ISI method
 
@@ -156,9 +205,9 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
     ## spikes to be in a burst.
 
     max_bursts: int = math.floor(nspikes / 2)
-    columns: list[str] = ["beg", "end", "IBI" ]
+    columns: list[str] = ["beg", "end", "IBI"]
     bursts: list[list[int, int, float]] = []
-    burst_num: int = 0 #current burst number
+    burst_num: int = 0  # current burst number
 
     ## Phase 1 -- burst detection. Each interspike interval of the data
     ## is compared with the threshold THRESHOLD. If the interval is greater
@@ -169,9 +218,9 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
     ## last_end is the time of the last spike in the previous burst.
     ## This is used to calculate the IBI.
     ## For the first burst, this is no previous IBI
-    last_end: float = 0 #for first burst, there is no IBI.
+    last_end: float = 0  # for first burst, there is no IBI.
 
-    eps: float = 10**(-10)
+    eps: float = 10 ** (-10)
     in_burst: bool = False
 
     next_isi: float = 0.0
@@ -208,7 +257,7 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
         ibi = spike_times[beg] - last_end
         res = [beg, end, ibi]
         burst_num = burst_num + 1
-        if (burst_num > max_bursts):
+        if burst_num > max_bursts:
             raise ValueError("too many bursts!!!")
         bursts.append(res)
 
@@ -220,9 +269,9 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
         ## no bursts were found, so return an empty structure.
         return []
 
-#    if debug:
-#        print("End of phase1\n")
-#        print(bursts)
+    #    if debug:
+    #        print("End of phase1\n")
+    #        print(bursts)
 
     ## Phase 2 -- merging of bursts.    Here we see if any pair of bursts
     ## have an IBI less than MIN.IBI; if so, we then merge the bursts.
@@ -238,9 +287,9 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
 
     # Burst: beg: 0, end: 1, IBI: 2
     for b in merge_bursts[::-1]:
-        bursts[b- 1][1] = bursts[b][1]
+        bursts[b - 1][1] = bursts[b][1]
         bursts[b][1] = math.nan  # not needed, but helpful.
-    bursts = [ x for idx, x in enumerate(bursts) if (idx+1) not in merge_bursts ]
+    bursts = [x for idx, x in enumerate(bursts) if (idx + 1) not in merge_bursts]
 
     ## Phase 3 -- remove small bursts: less than min duration (MIN.DURN), or
     ## having too few spike_times (less than MIN.spike_times).
@@ -249,32 +298,33 @@ def _find_bursts(spike_times: list[float], min_ibi: int,
     ## num_s_in_b = number of spike_times in a burst.
     ## durartions = duration of burst.
     num_s_in_b = [x[1] - x[0] + 1 for x in bursts]
-    durations = [ spike_train[x][1] - spike_train[x][0] for x in bursts]
+    durations = [spike_train[x][1] - spike_train[x][0] for x in bursts]
     bursts = cbind(bursts, num_s_in_b, durations)
 
     rejects = which((durations < min.durations) | (num_s_in_b < min.spike_times))
 
-    if (any(rejects)):
-        bursts = bursts[-rejects, , drop = False]
 
-    if (nrow(bursts) == 0):
-        ## All the bursts were removed during phase 3.
-        bursts = no.bursts
-    else:
-        ## Compute mean ISIS
-        len = bursts[, "end"] - bursts[, "beg"] + 1
-        durations = spike_times[bursts[, "end"]] - spike_times[bursts[, "beg"]]
-        mean.isis = durations / (len - 1)
-
-        ## Recompute IBI (only needed if phase 3 deleted some cells).
-        if (nrow(bursts) > 1):
-            ibi2 = c(NA, calc.ibi(spike_times, bursts))
-        else:
-            ibi2 = NA
-        bursts[, "IBI"] = ibi2
-
-        SI = rep(1, length(mean.isis))
-        bursts = cbind(bursts, mean.isis, SI)
-
-    ## End -- return burst structure.
-    bursts
+#    if (any(rejects)):
+#        bursts = bursts[-rejects, , drop = False]
+#
+#    if (nrow(bursts) == 0):
+#        ## All the bursts were removed during phase 3.
+#        bursts = no.bursts
+#    else:
+#        ## Compute mean ISIS
+#        len = bursts[, "end"] - bursts[, "beg"] + 1
+#        durations = spike_times[bursts[, "end"]] - spike_times[bursts[, "beg"]]
+#        mean.isis = durations / (len - 1)
+#
+#        ## Recompute IBI (only needed if phase 3 deleted some cells).
+#        if (nrow(bursts) > 1):
+#            ibi2 = c(NA, calc.ibi(spike_times, bursts))
+#        else:
+#            ibi2 = NA
+#        bursts[, "IBI"] = ibi2
+#
+#        SI = rep(1, length(mean.isis))
+#        bursts = cbind(bursts, mean.isis, SI)
+#
+#    ## End -- return burst structure.
+#    bursts
