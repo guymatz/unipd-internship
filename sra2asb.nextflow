@@ -1,0 +1,136 @@
+#!/usr/bin/env nextflow
+
+params.in = "params.nextflow"
+
+  
+process sra {
+      // "Download accession data & convert to bam"
+      output:
+        path "${SRA}.bam"
+      """
+      sam-dump -u ${SRA} | samtools view -b -o ${SRA}.bam
+      """
+}
+
+process hifi_reads.bam {
+      // "State HiFi reads & index"
+      input:
+        path "${SRA}.bam"
+      output:
+        path "${SRA}.pbi"
+      """
+      pbindex ${SRA}.bam
+      """
+}
+
+process skera.bam {
+      // "Split multiplex reads"
+      /*
+        Input dataset     FILE  BAM/ConsensusReadSet XML
+        ADAPTERS.fasta    FILE  Adapters FASTA or AdapterSet XML
+        Output dataset    FILE  BAM/ConsensusReadSet XML
+      */
+      input:
+        path "${SRA}.bam"
+      output:
+        path "${SRA}.fl.bam"
+      """
+      skera split --kinnex ${SRA}.${CURRENT}
+      """
+}
+
+process fl.bam {
+      // "Trim primers, orient 5' -> 3'"
+      /*
+      Usage:
+        lima [options] <INPUT.bam|xml|fa|fq|gz> <BARCODES.fa> <OUTPUT.bam|xml|fa|fq|gz>
+
+        INPUT.bam|xml|fa|fq|gz         STR    Subread or CCS BAM, SubreadSet or ConsensusReadSet XML, CCS
+                                        FASTA/FASTQ [.gz]
+        BARCODES.fa                    STR    Barcode FASTA or BarcodeSet XML
+        OUTPUT.bam|xml|fa|fq|gz        STR    Subread or CCS BAM, SubreadSet or ConsensusReadSet XML, CCS
+                                        FASTA/FASTQ [.gz]
+      */
+      input:
+        path "${SRA}.fl.bam"
+      output:
+        path "${SRA}.flnc.bam"
+      """
+      lima --isoseq "${SRA}.fl.bam"
+      """
+}
+
+process flnc.bam {
+      // "Trim poly(A), drop concatemers"
+      input:
+        path "${SRA}.flnc.bam"
+      output:
+        path "${SRA}.merged.flnc.bam"
+      """
+      isoseq refine --require-polya "${SRA}.flnc.bam"
+      """
+}
+
+process merged.flnc.bam {
+      // "Pool SMRT cells per sample"
+      input:
+        path "${SRA}.merged.flnc.bam"
+      output:
+        path ''
+      """
+      samtools merge 
+      """
+}
+
+process merged.flnc.bam {
+      // "Align to GRCh38, sort & Index"
+      input:
+        path 'aligned.sorted.bam'
+      """
+      pbmm2 --preset ISOSEQ --unmapped ${SRA}.${CURRENT}
+      """
+}
+
+process aligned.sorted.bam {
+      // "Quantify splice junction combinations"
+      input:
+        path 'aligned.sorted.bam'
+      output:
+        path 'collapsed.gff'
+      """
+      isoseq collapse ${SRA}.${CURRENT}
+      """
+}
+
+process collapsed.gff {
+      // "Quantify by gene & known/novel isoform"
+      input:
+        path 'collapsed.gff'
+      output:
+        path 'classification.txt'
+      """
+      pigeon prepare ${SRA}.${CURRENT}
+      """
+}
+
+process classification.txt {
+      // "Score each isoform"
+      input:
+        path 'classification.txt'
+      """
+      sqanti3_filter ml ${SRA}.${CURRENT}
+      """
+}
+
+workflow {
+        | sra \
+        | hifi_reads.bam \
+        | skera.bam \
+        | fl.bam \
+        | flnc.bam \
+        | merged.flnc.bam \
+        | merged.flnc.bam \
+        | aligned.sorted.bam \
+        | collapsed.gff \
+        | classification.txt
+}
